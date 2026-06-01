@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shkele Gazin">
+<meta name="theme-color" content="#1D9E75">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<title>Shkele Gazin</title>
+<style>
+:root {
+  --green:#1D9E75;--green-dark:#0F6E56;--red:#D85A30;--blue:#185FA5;--amber:#BA7517;--purple:#7F77DD;
+  --bg:#0d0d0d;--surface:#1a1a1a;--surface2:#242424;--border:rgba(255,255,255,0.08);
+  --text:#f0f0f0;--text2:#888;--text3:#444;
+  --radius:12px;--radius-sm:8px;
+  --safe-top:env(safe-area-inset-top,44px);--safe-bottom:env(safe-area-inset-bottom,34px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;}
+#app{display:flex;flex-direction:column;height:100%;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);}
+
+.header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px;flex-shrink:0;}
+.header-title{font-size:20px;font-weight:700;letter-spacing:-.5px;}
+.header-sub{font-size:12px;color:var(--text2);margin-top:1px;}
+.icon-btn{width:36px;height:36px;border-radius:50%;background:var(--surface);border:none;display:flex;align-items:center;justify-content:center;color:var(--text);font-size:17px;cursor:pointer;}
+.header-right{display:flex;gap:8px;}
+
+.tab-bar{display:flex;background:var(--surface);border-top:0.5px solid var(--border);flex-shrink:0;}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 4px 6px;background:none;border:none;cursor:pointer;color:var(--text3);font-size:10px;gap:3px;transition:color .15s;}
+.tab i{font-size:22px;}
+.tab.active{color:var(--green);}
+
+.pages{flex:1;overflow:hidden;position:relative;}
+.page{position:absolute;inset:0;overflow-y:auto;padding:12px 16px;display:none;-webkit-overflow-scrolling:touch;}
+.page.active{display:block;}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.stat-card{background:var(--surface);border-radius:var(--radius);padding:12px 14px;}
+.stat-label{font-size:11px;color:var(--text2);margin-bottom:4px;display:flex;align-items:center;gap:4px;}
+.stat-value{font-size:28px;font-weight:700;line-height:1;letter-spacing:-1px;}
+.stat-unit{font-size:12px;color:var(--text2);margin-top:2px;}
+.stat-hi{color:var(--green);}
+
+.speed-section{background:var(--surface);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px;}
+.speed-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.speed-lbl{font-size:12px;color:var(--text2);}
+.speed-val{font-size:13px;font-weight:600;color:var(--green);}
+.speed-bar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+.speed-bar-fill{height:100%;border-radius:3px;transition:width .3s,background .3s;background:var(--green);}
+
+#map-wrap{border-radius:var(--radius);overflow:hidden;height:230px;position:relative;margin-bottom:12px;background:#1a2a1a;}
+#map{width:100%;height:100%;}
+.map-badge{position:absolute;bottom:8px;right:8px;background:rgba(13,13,13,.85);backdrop-filter:blur(4px);border-radius:8px;padding:4px 9px;font-size:11px;color:var(--text2);}
+
+/* Live fahrer badges auf der Karte */
+.live-badge{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:4px;z-index:999;pointer-events:none;}
+.live-pill{display:flex;align-items:center;gap:5px;background:rgba(13,13,13,.85);backdrop-filter:blur(4px);border-radius:20px;padding:4px 9px 4px 6px;font-size:11px;font-weight:600;}
+.live-dot-sm{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+
+.controls{display:flex;gap:8px;margin-bottom:12px;}
+.btn{flex:1;padding:14px 10px;border-radius:var(--radius);border:none;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;transition:opacity .15s,transform .1s;letter-spacing:-.2px;}
+.btn:active{opacity:.8;transform:scale(.97);}
+.btn-green{background:var(--green);color:#fff;}
+.btn-red{background:var(--red);color:#fff;}
+.btn-surface{background:var(--surface);color:var(--text);flex:0 0 auto;padding:14px 16px;}
+
+.status-row{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--text2);margin-bottom:10px;}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--text3);}
+.dot-green{background:var(--green);animation:pulse 1.2s infinite;}
+.dot-red{background:var(--red);}
+.dot-amber{background:var(--amber);animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Live page */
+.live-header-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.live-title{font-size:15px;font-weight:600;}
+.room-pill{display:flex;align-items:center;gap:6px;background:var(--surface);border-radius:20px;padding:6px 12px;font-size:12px;color:var(--text2);}
+.room-code{font-size:14px;font-weight:700;color:var(--green);letter-spacing:1px;}
+
+#live-map-wrap{border-radius:var(--radius);overflow:hidden;height:300px;position:relative;margin-bottom:12px;background:#1a2a1a;}
+#live-map{width:100%;height:100%;}
+
+.driver-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;}
+.driver-card{background:var(--surface);border-radius:var(--radius);padding:12px 14px;display:flex;align-items:center;gap:12px;}
+.driver-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;}
+.driver-info{flex:1;min-width:0;}
+.driver-name{font-size:14px;font-weight:600;}
+.driver-car{font-size:11px;color:var(--text2);}
+.driver-stats{text-align:right;}
+.driver-speed{font-size:18px;font-weight:700;line-height:1;}
+.driver-unit{font-size:10px;color:var(--text2);}
+.driver-sub{font-size:11px;color:var(--text2);margin-top:2px;}
+.live-indicator{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.pulse-green{background:var(--green);animation:pulse 1.2s infinite;}
+.pulse-gray{background:var(--text3);}
+
+.room-join-card{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:12px;}
+.form-label{font-size:12px;color:var(--text2);margin-bottom:6px;display:block;letter-spacing:.3px;text-transform:uppercase;font-weight:500;}
+.form-input{width:100%;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface2);border:0.5px solid var(--border);color:var(--text);font-size:15px;outline:none;-webkit-appearance:none;margin-bottom:10px;}
+.form-input:focus{border-color:var(--green);}
+.room-code-big{font-size:36px;font-weight:700;letter-spacing:6px;color:var(--green);text-align:center;padding:12px 0;}
+.copy-hint{font-size:12px;color:var(--text2);text-align:center;margin-bottom:12px;}
+
+/* Profile */
+.profile-header{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:12px;}
+.avatar{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;flex-shrink:0;}
+.profile-name-big{font-size:17px;font-weight:700;}
+.profile-sub{font-size:13px;color:var(--text2);margin-top:2px;}
+.form-section{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:12px;}
+.form-group{margin-bottom:14px;}
+.form-group:last-child{margin-bottom:0;}
+.color-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+.color-dot{width:32px;height:32px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:border-color .15s;}
+.color-dot.sel{border-color:#fff;}
+.ps-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ps-card{background:var(--surface);border-radius:var(--radius-sm);padding:10px 12px;}
+.ps-val{font-size:22px;font-weight:700;color:var(--green);}
+.ps-lbl{font-size:11px;color:var(--text2);margin-top:2px;}
+
+/* Leaderboard */
+.lb-list{background:var(--surface);border-radius:var(--radius);overflow:hidden;margin-bottom:12px;}
+.lb-row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:0.5px solid var(--border);}
+.lb-row:last-child{border-bottom:none;}
+.lb-row.me{background:rgba(29,158,117,.12);}
+.lb-rank{font-size:13px;font-weight:700;width:22px;color:var(--text2);}
+.lb-avatar-sm{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;}
+.lb-info{flex:1;min-width:0;}
+.lb-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lb-car{font-size:11px;color:var(--text2);}
+.lb-val{font-size:14px;font-weight:700;color:var(--green);}
+.me-badge{font-size:10px;background:rgba(29,158,117,.2);color:var(--green);padding:1px 6px;border-radius:4px;font-weight:600;}
+.add-btn{width:100%;padding:14px;background:var(--surface);border-radius:var(--radius);border:0.5px dashed var(--border);color:var(--text2);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}
+.lb-sort-sel{background:var(--surface);border:0.5px solid var(--border);color:var(--text);font-size:13px;padding:6px 10px;border-radius:var(--radius-sm);outline:none;-webkit-appearance:none;}
+.section-title{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;margin-top:4px;}
+
+.toast{position:fixed;bottom:calc(var(--safe-bottom) + 70px);left:50%;transform:translateX(-50%) translateY(20px);background:var(--green);color:#fff;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:600;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;z-index:9999;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+.ws-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 8px;border-radius:10px;background:var(--surface2);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="header">
+    <div>
+      <div class="header-title" id="hdr-title">Shkele Gazin</div>
+      <div class="header-sub" id="hdr-sub">Fahrt bereit</div>
+    </div>
+    <div class="header-right">
+      <button class="icon-btn" id="btn-night" aria-label="Nachtmodus"><i class="ti ti-moon"></i></button>
+    </div>
+  </div>
+
+  <div class="pages">
+
+    <!-- ── FAHRT ─────────────────────────────── -->
+    <div id="page-fahrt" class="page active">
+      <div class="status-row">
+        <span class="dot" id="gps-dot"></span>
+        <span id="status-text">GPS bereit — Fahrt starten</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-label"><i class="ti ti-gauge" style="font-size:14px"></i> Geschw.</div><div class="stat-value stat-hi" id="cur-speed">0</div><div class="stat-unit">km/h</div></div>
+        <div class="stat-card"><div class="stat-label"><i class="ti ti-bolt" style="font-size:14px"></i> Topspeed</div><div class="stat-value" id="top-speed">0</div><div class="stat-unit">km/h</div></div>
+        <div class="stat-card"><div class="stat-label"><i class="ti ti-route" style="font-size:14px"></i> Strecke</div><div class="stat-value" id="distance">0</div><div class="stat-unit" id="dist-unit">m</div></div>
+        <div class="stat-card"><div class="stat-label"><i class="ti ti-clock" style="font-size:14px"></i> Fahrzeit</div><div class="stat-value" id="duration">0:00</div><div class="stat-unit">min</div></div>
+      </div>
+      <div class="speed-section">
+        <div class="speed-header"><span class="speed-lbl">Geschwindigkeit</span><span class="speed-val" id="avg-lbl">Ø 0 km/h</span></div>
+        <div class="speed-bar"><div class="speed-bar-fill" id="spd-fill" style="width:0%"></div></div>
+      </div>
+      <div class="controls">
+        <button class="btn btn-green" id="btn-start"><i class="ti ti-player-play"></i> Start</button>
+        <button class="btn btn-red" id="btn-stop" style="display:none"><i class="ti ti-player-stop"></i> Stop</button>
+        <button class="btn btn-surface" id="btn-reset"><i class="ti ti-refresh"></i></button>
+      </div>
+      <div id="map-wrap">
+        <div id="map"></div>
+        <div class="map-badge" id="map-info">Keine Route</div>
+        <div class="live-badge" id="live-badge-overlay"></div>
+      </div>
+      <div id="session-info" style="font-size:12px;color:var(--text2);text-align:center;padding-bottom:8px;"></div>
+    </div>
+
+    <!-- ── LIVE ──────────────────────────────── -->
+    <div id="page-live" class="page">
+      <div class="live-header-bar">
+        <div class="live-title"><i class="ti ti-live-view" style="font-size:16px;vertical-align:-2px"></i> Live-Tracking</div>
+        <div class="ws-status" id="ws-status-pill"><span class="dot"></span> Nicht verbunden</div>
+      </div>
+
+      <!-- Raum erstellen / beitreten -->
+      <div class="room-join-card" id="room-setup">
+        <div class="form-group">
+          <label class="form-label">Raum-Code eingeben</label>
+          <input class="form-input" type="text" id="inp-room" placeholder="z.B. TIGER42" maxlength="8" style="text-transform:uppercase;letter-spacing:2px;font-weight:700;">
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-green" onclick="joinRoom()" style="flex:2"><i class="ti ti-door-enter"></i> Beitreten</button>
+          <button class="btn btn-surface" onclick="createRoom()" style="flex:1"><i class="ti ti-plus"></i> Neu</button>
+        </div>
+      </div>
+
+      <!-- Aktiver Raum -->
+      <div id="room-active" style="display:none">
+        <div style="background:var(--surface);border-radius:var(--radius);padding:14px;margin-bottom:12px;">
+          <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Dein Raum-Code — teile ihn mit Freunden</div>
+          <div class="room-code-big" id="room-code-display">———</div>
+          <div class="copy-hint">Tippe auf den Code zum Kopieren</div>
+          <button class="btn btn-red" onclick="leaveRoom()" style="width:100%;padding:10px;font-size:13px;"><i class="ti ti-door-exit"></i> Raum verlassen</button>
+        </div>
+
+        <div id="live-map-wrap"><div id="live-map"></div></div>
+
+        <div class="section-title" id="drivers-title">Fahrer (0)</div>
+        <div class="driver-list" id="driver-list">
+          <div style="text-align:center;color:var(--text2);font-size:14px;padding:1rem;">Warte auf Fahrer…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PROFIL ─────────────────────────────── -->
+    <div id="page-profil" class="page">
+      <div class="profile-header">
+        <div class="avatar" id="p-avatar">?</div>
+        <div>
+          <div class="profile-name-big" id="p-name">Kein Profil</div>
+          <div class="profile-sub" id="p-car">Profil einrichten</div>
+        </div>
+      </div>
+      <div class="form-section">
+        <div class="form-group"><label class="form-label">Dein Name</label><input class="form-input" type="text" id="inp-name" placeholder="z.B. Max Mustermann" maxlength="20"></div>
+        <div class="form-group"><label class="form-label">Auto</label><input class="form-input" type="text" id="inp-car" placeholder="z.B. VW Golf GTI" maxlength="25"></div>
+        <div class="form-group"><label class="form-label">Profilfarbe</label><div class="color-row" id="color-row"></div></div>
+        <button class="btn btn-green" onclick="saveProfile()" style="width:100%;margin-top:6px;"><i class="ti ti-check"></i> Speichern</button>
+      </div>
+      <div class="section-title">Meine Statistiken</div>
+      <div class="ps-grid">
+        <div class="ps-card"><div class="ps-val" id="ps-trips">0</div><div class="ps-lbl">Fahrten</div></div>
+        <div class="ps-card"><div class="ps-val" id="ps-top">0</div><div class="ps-lbl">Topspeed km/h</div></div>
+        <div class="ps-card"><div class="ps-val" id="ps-avg">0</div><div class="ps-lbl">Ø Speed km/h</div></div>
+        <div class="ps-card"><div class="ps-val" id="ps-dist">0</div><div class="ps-lbl">Gesamt km</div></div>
+      </div>
+    </div>
+
+    <!-- ── RANGLISTE ──────────────────────────── -->
+    <div id="page-lb" class="page">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:600;">Rangliste</div>
+        <select class="lb-sort-sel" id="lb-sort" onchange="renderLB()">
+          <option value="topspeed">Topspeed</option>
+          <option value="avg">Ø Speed</option>
+          <option value="dist">Strecke</option>
+          <option value="trips">Fahrten</option>
+        </select>
+      </div>
+      <div class="lb-list" id="lb-list"></div>
+      <button class="add-btn" onclick="addDemos()"><i class="ti ti-users"></i> Demo-Rivalen hinzufügen</button>
+    </div>
+
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab active" id="tab-fahrt" onclick="showTab('fahrt')"><i class="ti ti-player-play"></i><span>Fahrt</span></button>
+    <button class="tab" id="tab-live" onclick="showTab('live')"><i class="ti ti-live-view"></i><span>Live</span></button>
+    <button class="tab" id="tab-profil" onclick="showTab('profil')"><i class="ti ti-user"></i><span>Profil</span></button>
+    <button class="tab" id="tab-lb" onclick="showTab('lb')"><i class="ti ti-trophy"></i><span>Rangliste</span></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════
+const COLORS = ['#1D9E75','#185FA5','#D85A30','#7F77DD','#D4537E','#BA7517','#888780'];
+let selColor = '#1D9E75';
+let profile = JSON.parse(localStorage.getItem('gps_profile')||'null') || {name:'',car:'',color:'#1D9E75',trips:0,topspeed:0,totalDist:0,avgSpeeds:[]};
+let rivals  = JSON.parse(localStorage.getItem('gps_rivals')||'[]');
+function saveStorage(){ localStorage.setItem('gps_profile',JSON.stringify(profile)); localStorage.setItem('gps_rivals',JSON.stringify(rivals)); }
+
+// GPS tracking
+let map, routeLayer, startMarker, endMarker, curMarker, lightTile, darkTile;
+let nightMode=false, tracking=false, watchId=null;
+let positions=[], speeds=[], topSpeed=0, startTime=null, timerIv=null, totalDist=0, lastPos=null;
+
+// Live tracking
+let liveMap=null, liveMapInit=false;
+let ws=null, currentRoom=null;
+let liveDrivers={};   // id -> {name,car,color,lat,lon,speed,dist,marker,polyline,latlngs,lastSeen}
+let liveShareActive=false;
+let liveShareIv=null;
+
+// ════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════
+function showToast(msg,color){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.background=color||'var(--green)';
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800);
+}
+function haversine(a,b,c,d){
+  const R=6371000,dL=(c-a)*Math.PI/180,dN=(d-b)*Math.PI/180;
+  const x=Math.sin(dL/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dN/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function initials(name){return (name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();}
+function randCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+
+// ════════════════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════════════════
+function showTab(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  if(name==='lb'){renderLB();}
+  if(name==='profil'){loadProfileForm();updateProfileStats();}
+  if(name==='live'){renderDriverList();}
+}
+
+// ════════════════════════════════════════════════════
+//  NIGHT MODE
+// ════════════════════════════════════════════════════
+document.getElementById('btn-night').addEventListener('click',()=>{
+  nightMode=!nightMode;
+  const btn=document.getElementById('btn-night');
+  document.documentElement.style.setProperty('--bg',nightMode?'#000':'#0d0d0d');
+  btn.innerHTML=nightMode?'<i class="ti ti-sun"></i>':'<i class="ti ti-moon"></i>';
+  [map,liveMap].forEach(m=>{
+    if(!m||!lightTile||!darkTile)return;
+    if(nightMode){try{m.removeLayer(lightTile);}catch(e){}darkTile.addTo(m);}
+    else{try{m.removeLayer(darkTile);}catch(e){}lightTile.addTo(m);}
+  });
+});
+
+// ════════════════════════════════════════════════════
+//  TRACKING MAP
+// ════════════════════════════════════════════════════
+function initMap(lat,lon){
+  if(map)return;
+  map=L.map('map',{zoomControl:false,attributionControl:false}).setView([lat,lon],15);
+  lightTile=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19});
+  darkTile =L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19});
+  (nightMode?darkTile:lightTile).addTo(map);
+  routeLayer=L.polyline([],{color:profile.color||'#1D9E75',weight:4,opacity:.9}).addTo(map);
+}
+
+function setStatus(msg,state){
+  document.getElementById('status-text').textContent=msg;
+  const d=document.getElementById('gps-dot');
+  d.className='dot'+(state==='on'?' dot-green':state==='off'?' dot-red':state==='ws'?' dot-amber':'');
+}
+
+function onPos(pos){
+  const{latitude:lat,longitude:lon,speed,accuracy}=pos.coords;
+  const kmh=speed!=null?Math.round(speed*3.6):0;
+  initMap(lat,lon);
+  const ll=[lat,lon];
+  positions.push(ll); routeLayer.addLatLng(ll);
+  if(lastPos) totalDist+=haversine(lastPos[0],lastPos[1],lat,lon);
+  lastPos=ll;
+  if(kmh>topSpeed)topSpeed=kmh;
+  speeds.push(kmh);
+  const avg=speeds.length?Math.round(speeds.reduce((a,b)=>a+b,0)/speeds.length):0;
+  document.getElementById('cur-speed').textContent=kmh;
+  document.getElementById('top-speed').textContent=topSpeed;
+  const dnum=totalDist>=1000?(totalDist/1000).toFixed(2):Math.round(totalDist);
+  document.getElementById('distance').textContent=dnum;
+  document.getElementById('dist-unit').textContent=totalDist>=1000?'km':'m';
+  document.getElementById('avg-lbl').textContent='Ø '+avg+' km/h';
+  const pct=Math.min(100,(kmh/Math.max(topSpeed,130))*100);
+  const fill=document.getElementById('spd-fill');
+  fill.style.width=pct+'%';
+  fill.style.background=kmh>100?'#D85A30':kmh>70?'#BA7517':'#1D9E75';
+  if(!startMarker) startMarker=L.circleMarker(ll,{color:'#1D9E75',fillColor:'#1D9E75',fillOpacity:1,radius:7}).addTo(map);
+  if(curMarker)map.removeLayer(curMarker);
+  curMarker=L.circleMarker(ll,{color:'#fff',fillColor:profile.color||'#185FA5',fillOpacity:1,radius:10,weight:2.5}).addTo(map);
+  map.panTo(ll);
+  document.getElementById('map-info').textContent=(totalDist>=1000?(totalDist/1000).toFixed(1)+' km':Math.round(totalDist)+' m')+' · '+Math.round(accuracy)+'m';
+  document.getElementById('hdr-sub').textContent=kmh+' km/h';
+  setStatus('GPS aktiv · '+Math.round(accuracy)+'m','on');
+  // broadcast to live room
+  if(liveShareActive && ws && ws.readyState===1){
+    wsSend({type:'pos',lat,lon,speed:kmh,dist:parseFloat(((totalDist)/1000).toFixed(2)),topspeed:topSpeed});
+  }
+}
+function onErr(e){setStatus('GPS-Fehler: '+e.message,'off');}
+
+document.getElementById('btn-start').addEventListener('click',()=>{
+  if(!navigator.geolocation){setStatus('GPS nicht verfügbar','off');return;}
+  if(!profile.name){showToast('Bitte zuerst Profil einrichten','#D85A30');showTab('profil');return;}
+  tracking=true; startTime=Date.now();
+  timerIv=setInterval(()=>{if(startTime)document.getElementById('duration').textContent=fmt(Math.floor((Date.now()-startTime)/1000));},1000);
+  document.getElementById('btn-start').style.display='none';
+  document.getElementById('btn-stop').style.display='flex';
+  setStatus('GPS initialisiert…',null);
+  watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+  if(currentRoom && ws && ws.readyState===1){
+    liveShareActive=true;
+    wsSend({type:'start'});
+  }
+});
+
+document.getElementById('btn-stop').addEventListener('click',()=>{
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  clearInterval(timerIv); tracking=false; liveShareActive=false;
+  const elapsed=startTime?Math.floor((Date.now()-startTime)/1000):0;
+  const avg=speeds.length?Math.round(speeds.reduce((a,b)=>a+b,0)/speeds.length):0;
+  document.getElementById('btn-start').style.display='flex';
+  document.getElementById('btn-stop').style.display='none';
+  setStatus('Fahrt beendet','off');
+  if(curMarker&&lastPos)endMarker=L.circleMarker(lastPos,{color:'#D85A30',fillColor:'#D85A30',fillOpacity:1,radius:7}).addTo(map);
+  if(map&&positions.length>1)map.fitBounds(routeLayer.getBounds(),{padding:[24,24]});
+  const dstr=totalDist>=1000?(totalDist/1000).toFixed(2)+' km':Math.round(totalDist)+' m';
+  document.getElementById('session-info').textContent=`${dstr} · Top ${topSpeed} km/h · Ø ${avg} km/h · ${fmt(elapsed)}`;
+  document.getElementById('hdr-sub').textContent='Fahrt gespeichert';
+  profile.trips=(profile.trips||0)+1;
+  if(topSpeed>(profile.topspeed||0))profile.topspeed=topSpeed;
+  profile.totalDist=(profile.totalDist||0)+totalDist;
+  if(!profile.avgSpeeds)profile.avgSpeeds=[];
+  if(avg>0)profile.avgSpeeds.push(avg);
+  saveStorage(); updateProfileStats();
+  showToast('Fahrt gespeichert · Top '+topSpeed+' km/h');
+  if(currentRoom&&ws&&ws.readyState===1)wsSend({type:'stop'});
+});
+
+document.getElementById('btn-reset').addEventListener('click',()=>{
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  clearInterval(timerIv); tracking=false; liveShareActive=false;
+  positions=[];speeds=[];topSpeed=0;startTime=null;totalDist=0;lastPos=null;
+  ['cur-speed','top-speed','distance','duration'].forEach(id=>document.getElementById(id).textContent=id==='duration'?'0:00':'0');
+  document.getElementById('avg-lbl').textContent='Ø 0 km/h';
+  document.getElementById('spd-fill').style.width='0%';
+  document.getElementById('map-info').textContent='Keine Route';
+  document.getElementById('session-info').textContent='';
+  document.getElementById('btn-start').style.display='flex';
+  document.getElementById('btn-stop').style.display='none';
+  document.getElementById('hdr-sub').textContent='Fahrt bereit';
+  setStatus('GPS bereit — Fahrt starten',null);
+  if(map){
+    if(routeLayer)routeLayer.setLatLngs([]);
+    [startMarker,endMarker,curMarker].forEach(m=>{if(m)map.removeLayer(m);});
+    startMarker=endMarker=curMarker=null;
+  }
+});
+
+// ════════════════════════════════════════════════════
+//  LIVE TRACKING — WebSocket via PieSocket
+// ════════════════════════════════════════════════════
+// We use wss://demo.piesocket.com/v3/{room} — free public WebSocket demo server
+// No signup needed, messages broadcast to all in same channel
+// For production replace with your own server
+
+function wsConnect(roomCode){
+  if(ws){try{ws.close();}catch(e){}}
+  const url='wss://demo.piesocket.com/v3/'+encodeURIComponent('gps-'+roomCode)+'?api_key=oCdCMcMPQpbvNjUIzqtvF1d47t44&notify_self=0';
+  ws=new WebSocket(url);
+  ws.onopen=()=>{
+    setWsStatus(true);
+    // announce ourselves
+    wsSend({type:'join',name:profile.name,car:profile.car||'',color:profile.color||'#1D9E75'});
+  };
+  ws.onmessage=e=>{
+    try{
+      const msg=JSON.parse(e.data);
+      if(msg.sender===myId)return;
+      handleMsg(msg);
+    }catch(ex){}
+  };
+  ws.onclose=()=>{ setWsStatus(false); setTimeout(()=>{ if(currentRoom)wsConnect(currentRoom); },3000); };
+  ws.onerror=()=>setWsStatus(false);
+}
+
+const myId=Math.random().toString(36).slice(2);
+function wsSend(data){ if(ws&&ws.readyState===1)ws.send(JSON.stringify({...data,sender:myId,id:myId})); }
+
+function setWsStatus(online){
+  const el=document.getElementById('ws-status-pill');
+  if(online){el.innerHTML='<span class="dot dot-green"></span> Verbunden';}
+  else{el.innerHTML='<span class="dot dot-amber"></span> Verbinde…';}
+}
+
+function handleMsg(msg){
+  const id=msg.id||msg.sender;
+  if(!id)return;
+  switch(msg.type){
+    case 'join':
+      if(!liveDrivers[id])liveDrivers[id]={latlngs:[],marker:null,polyline:null};
+      Object.assign(liveDrivers[id],{name:msg.name,car:msg.car,color:msg.color,speed:0,dist:0,topspeed:0,active:false,lastSeen:Date.now()});
+      // reply with our info
+      wsSend({type:'join',name:profile.name,car:profile.car||'',color:profile.color||'#1D9E75'});
+      renderDriverList();
+      showToast(msg.name+' ist beigetreten');
+      break;
+    case 'pos':
+      if(!liveDrivers[id])liveDrivers[id]={latlngs:[],marker:null,polyline:null,name:'Unbekannt',car:'',color:'#888',active:true};
+      const d=liveDrivers[id];
+      d.lat=msg.lat; d.lon=msg.lon; d.speed=msg.speed||0; d.dist=msg.dist||0;
+      d.topspeed=msg.topspeed||0; d.active=true; d.lastSeen=Date.now();
+      const ll=[msg.lat,msg.lon];
+      d.latlngs.push(ll);
+      updateLiveMarker(id,d,ll);
+      renderDriverList();
+      updateFahrtLiveBadge();
+      break;
+    case 'start':
+      if(liveDrivers[id]){liveDrivers[id].active=true; renderDriverList();}
+      break;
+    case 'stop':
+      if(liveDrivers[id]){liveDrivers[id].active=false; renderDriverList();}
+      break;
+    case 'leave':
+      if(liveDrivers[id]){
+        const name=liveDrivers[id].name;
+        cleanupDriver(id);
+        delete liveDrivers[id];
+        renderDriverList();
+        showToast(name+' hat den Raum verlassen','#888');
+      }
+      break;
+  }
+}
+
+function initLiveMap(lat,lon){
+  if(liveMapInit)return;
+  liveMapInit=true;
+  liveMap=L.map('live-map',{zoomControl:false,attributionControl:false}).setView([lat,lon],13);
+  const lt=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19});
+  const dt=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:19});
+  if(!lightTile){lightTile=lt;darkTile=dt;}
+  (nightMode?dt:lt).addTo(liveMap);
+}
+
+function updateLiveMarker(id,d,ll){
+  if(!liveMapInit)initLiveMap(d.lat,d.lon);
+  if(!liveMap)return;
+  if(d.polyline){d.polyline.addLatLng(ll);}
+  else{d.polyline=L.polyline([ll],{color:d.color,weight:3,opacity:.7}).addTo(liveMap);}
+  const ini=initials(d.name);
+  const iconHtml=`<div style="background:${d.color};width:32px;height:32px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff">${ini}</div>`;
+  const icon=L.divIcon({html:iconHtml,className:'',iconSize:[32,32],iconAnchor:[16,16]});
+  if(d.marker){d.marker.setLatLng(ll).setIcon(icon);}
+  else{d.marker=L.marker(ll,{icon}).bindPopup(`${d.name} · ${d.speed} km/h`).addTo(liveMap);}
+  d.marker.setPopupContent(`${d.name} · ${d.speed} km/h`);
+  // auto-fit
+  const allLL=[...Object.values(liveDrivers).filter(x=>x.lat).map(x=>[x.lat,x.lon])];
+  if(allLL.length>0)liveMap.fitBounds(allLL.length===1?L.latLngBounds([allLL[0],allLL[0]]).pad(0.01):allLL,{padding:[30,30],maxZoom:16});
+}
+
+function cleanupDriver(id){
+  const d=liveDrivers[id];
+  if(!d)return;
+  if(d.marker&&liveMap)try{liveMap.removeLayer(d.marker);}catch(e){}
+  if(d.polyline&&liveMap)try{liveMap.removeLayer(d.polyline);}catch(e){}
+}
+
+function renderDriverList(){
+  const list=document.getElementById('driver-list');
+  const keys=Object.keys(liveDrivers);
+  document.getElementById('drivers-title').textContent='Fahrer ('+keys.length+')';
+  if(keys.length===0){list.innerHTML='<div style="text-align:center;color:var(--text2);font-size:14px;padding:1rem;">Warte auf Fahrer…</div>';return;}
+  list.innerHTML=keys.map(id=>{
+    const d=liveDrivers[id];
+    const ago=Math.floor((Date.now()-(d.lastSeen||0))/1000);
+    const fresh=d.active&&ago<10;
+    return `<div class="driver-card">
+      <div class="driver-avatar" style="background:${d.color}25;color:${d.color}">${initials(d.name||'?')}</div>
+      <div class="driver-info">
+        <div class="driver-name">${d.name||'Unbekannt'}</div>
+        <div class="driver-car">${d.car||'—'} · ${d.dist||0} km</div>
+      </div>
+      <div class="driver-stats">
+        <div class="driver-speed" style="color:${d.color}">${d.speed||0}</div>
+        <div class="driver-unit">km/h</div>
+        <div class="driver-sub">Top ${d.topspeed||0}</div>
+      </div>
+      <div class="live-indicator ${fresh?'pulse-green':'pulse-gray'}"></div>
+    </div>`;
+  }).join('');
+}
+
+function updateFahrtLiveBadge(){
+  const overlay=document.getElementById('live-badge-overlay');
+  const active=Object.values(liveDrivers).filter(d=>d.active&&d.lat);
+  overlay.innerHTML=active.slice(0,3).map(d=>`
+    <div class="live-pill">
+      <span class="live-dot-sm" style="background:${d.color}"></span>
+      ${d.name} ${d.speed} km/h
+    </div>`).join('');
+}
+
+function createRoom(){
+  if(!profile.name){showToast('Bitte zuerst Profil einrichten','#D85A30');showTab('profil');return;}
+  const code=randCode();
+  document.getElementById('inp-room').value=code;
+  joinRoom(code);
+}
+
+function joinRoom(forceCode){
+  if(!profile.name){showToast('Bitte zuerst Profil einrichten','#D85A30');showTab('profil');return;}
+  const code=(forceCode||document.getElementById('inp-room').value.trim().toUpperCase());
+  if(!code){showToast('Bitte einen Raum-Code eingeben','#D85A30');return;}
+  currentRoom=code;
+  document.getElementById('room-setup').style.display='none';
+  document.getElementById('room-active').style.display='block';
+  document.getElementById('room-code-display').textContent=code;
+  document.getElementById('room-code-display').onclick=()=>{
+    navigator.clipboard&&navigator.clipboard.writeText(code);
+    showToast('Code kopiert: '+code);
+  };
+  wsConnect(code);
+  showToast('Raum '+code+' beigetreten');
+  if(tracking&&watchId!=null)liveShareActive=true;
+}
+
+function leaveRoom(){
+  if(ws)wsSend({type:'leave'});
+  liveShareActive=false; currentRoom=null;
+  if(ws){try{ws.close();}catch(e){} ws=null;}
+  Object.keys(liveDrivers).forEach(id=>cleanupDriver(id));
+  liveDrivers={};
+  document.getElementById('room-setup').style.display='block';
+  document.getElementById('room-active').style.display='none';
+  setWsStatus(false);
+  renderDriverList();
+  document.getElementById('live-badge-overlay').innerHTML='';
+  showToast('Raum verlassen','#888');
+}
+
+// ════════════════════════════════════════════════════
+//  PROFILE
+// ════════════════════════════════════════════════════
+function initColorRow(){
+  const row=document.getElementById('color-row'); row.innerHTML='';
+  COLORS.forEach(c=>{
+    const d=document.createElement('div');
+    d.className='color-dot'+(c===selColor?' sel':'');
+    d.style.background=c;
+    d.onclick=()=>{selColor=c;initColorRow();};
+    row.appendChild(d);
+  });
+}
+function loadProfileForm(){
+  document.getElementById('inp-name').value=profile.name||'';
+  document.getElementById('inp-car').value=profile.car||'';
+  selColor=profile.color||'#1D9E75';
+  initColorRow(); refreshProfileHeader();
+}
+function refreshProfileHeader(){
+  if(!profile.name)return;
+  const av=document.getElementById('p-avatar');
+  av.textContent=initials(profile.name);
+  av.style.background=profile.color+'30'; av.style.color=profile.color;
+  document.getElementById('p-name').textContent=profile.name;
+  document.getElementById('p-car').textContent=profile.car||'Auto nicht angegeben';
+  document.getElementById('hdr-title').textContent=profile.name;
+}
+function saveProfile(){
+  const name=document.getElementById('inp-name').value.trim();
+  if(!name){showToast('Bitte einen Namen eingeben','#D85A30');return;}
+  profile.name=name; profile.car=document.getElementById('inp-car').value.trim(); profile.color=selColor;
+  saveStorage(); refreshProfileHeader(); updateProfileStats();
+  showToast('Profil gespeichert');
+}
+function updateProfileStats(){
+  document.getElementById('ps-trips').textContent=profile.trips||0;
+  document.getElementById('ps-top').textContent=profile.topspeed||0;
+  const avg=profile.avgSpeeds&&profile.avgSpeeds.length?Math.round(profile.avgSpeeds.reduce((a,b)=>a+b,0)/profile.avgSpeeds.length):0;
+  document.getElementById('ps-avg').textContent=avg;
+  document.getElementById('ps-dist').textContent=((profile.totalDist||0)/1000).toFixed(1);
+}
+
+// ════════════════════════════════════════════════════
+//  LEADERBOARD
+// ════════════════════════════════════════════════════
+function getAll(){
+  const me={name:profile.name||'Du',car:profile.car||'',color:profile.color||'#1D9E75',
+    topspeed:profile.topspeed||0,
+    avg:profile.avgSpeeds&&profile.avgSpeeds.length?Math.round(profile.avgSpeeds.reduce((a,b)=>a+b,0)/profile.avgSpeeds.length):0,
+    dist:parseFloat(((profile.totalDist||0)/1000).toFixed(1)),trips:profile.trips||0,isMe:true};
+  return [me,...rivals];
+}
+function renderLB(){
+  const sort=document.getElementById('lb-sort').value;
+  const all=getAll().sort((a,b)=>sort==='topspeed'?b.topspeed-a.topspeed:sort==='avg'?b.avg-a.avg:sort==='dist'?b.dist-a.dist:b.trips-a.trips);
+  const medals=['🥇','🥈','🥉'];
+  document.getElementById('lb-list').innerHTML=all.map((d,i)=>{
+    const val=sort==='topspeed'?d.topspeed+' km/h':sort==='avg'?d.avg+' km/h':sort==='dist'?d.dist+' km':d.trips;
+    return `<div class="lb-row${d.isMe?' me':''}">
+      <div class="lb-rank">${medals[i]||i+1}</div>
+      <div class="lb-avatar-sm" style="background:${d.color}30;color:${d.color}">${initials(d.name)}</div>
+      <div class="lb-info"><div class="lb-name">${d.name}${d.isMe?' <span class="me-badge">Du</span>':''}</div><div class="lb-car">${d.car||'—'}</div></div>
+      <div class="lb-val">${val}</div>
+    </div>`;
+  }).join('');
+}
+function addDemos(){
+  rivals=[
+    {name:'Lena S.',car:'BMW M3',color:'#D85A30',topspeed:187,avg:72,dist:342.5,trips:14},
+    {name:'Marco B.',car:'Audi RS6',color:'#185FA5',topspeed:210,avg:85,dist:580.2,trips:22},
+    {name:'Sarah K.',car:'VW Golf R',color:'#7F77DD',topspeed:168,avg:61,dist:198.0,trips:9},
+    {name:'Tom W.',car:'Mustang GT',color:'#BA7517',topspeed:195,avg:78,dist:415.8,trips:17},
+  ];
+  saveStorage(); renderLB(); showToast('4 Rivalen hinzugefügt');
+}
+
+// ════════════════════════════════════════════════════
+//  SERVICE WORKER
+// ════════════════════════════════════════════════════
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+// ════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════
+initColorRow();
+refreshProfileHeader();
+updateProfileStats();
+renderLB();
+</script>
+</body>
+</html>
